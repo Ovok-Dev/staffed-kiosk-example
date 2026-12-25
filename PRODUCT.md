@@ -29,12 +29,18 @@ An example of the staffed kiosk setup on Ovok. The patient register (names, birt
 - A barcode scanner types the card code and presses Enter; typing the code by hand works the same way.
 - Nurses check two identifiers (name and date of birth) before recording, as ward practice requires.
 
+### Caregiver tablet
+
+- The second mode: the tablet stays with one patient and is set up once. Caregivers take turns and sign in with a six-digit PIN.
+- An assignment opens the patient to a caregiver until it ends. The caregiver can extend it with the PIN, as far as the back office allows.
+- Readings taken offline go out later, under the caregiver who took them.
+
 ## Boundaries
 
 - No patient sign-in, no patient-facing screens.
 - No alerts, thresholds or interpretation of readings. Signals in Ovok decides alerts; this app only records.
-- No patient details in Ovok, in logs, in browser storage or in URLs.
-- One Ovok project and one Supabase project.
+- No patient details in logs, in browser storage or in URLs. At the station, none in Ovok either.
+- One Ovok project, and one Supabase project for the station.
 
 ## Brand
 

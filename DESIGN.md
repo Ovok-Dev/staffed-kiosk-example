@@ -63,3 +63,6 @@ The kiosk uses the Vitaliva clinician dashboard's visual system (`packages/theme
 - **Readings use the dashboard's table.** Date, Reading and Value columns, a muted header row, right-aligned tabular values with small muted units, and the dashboard's empty state.
 - **One authored motion.** Confirming the identity unfolds the reading form; buttons press to 0.97. Nothing else moves.
 - **Light and dark** follow the system setting, with the dashboard's dark tokens.
+- **The caregiver tablet** has two layouts.
+  - Set-up, PIN and lock share one narrow panel (460px) that never names the patient. The PIN field is masked, with a 3-column keypad of 4rem keys under it.
+  - The shift screen is the patient visit without the scan step: name, date of birth, caregiver and end of the assignment, then the reading form. Its table has a Status column, Saved or Waiting to be sent, in place of Reading.
