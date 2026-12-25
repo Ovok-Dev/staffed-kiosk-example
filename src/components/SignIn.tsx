@@ -4,6 +4,7 @@ import type { LoginResult, MfaChallenge } from "@ovok/core";
 import { config } from "../lib/config";
 import { messageFor } from "../lib/messages";
 import { ovok } from "../lib/ovok";
+import { signInNurse } from "../lib/sign-in";
 import Wordmark from "./Wordmark";
 
 /** The nurse signs in once per shift with their Ovok practitioner account. */
@@ -23,7 +24,7 @@ export default function SignIn() {
     try {
       const result: LoginResult = challenge
         ? await ovok.auth.verifyMfa(challenge, code.trim())
-        : await ovok.auth.login({ profileType: "Practitioner", email: email.trim(), password });
+        : await signInNurse(ovok.auth, config.tenantCode, { email: email.trim(), password });
       setPassword("");
       if (result.status === "mfa-required") setChallenge(result.challenge);
     } catch (failure) {
