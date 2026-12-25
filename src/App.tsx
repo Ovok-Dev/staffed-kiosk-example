@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Session } from "@ovok/core/next";
+import type { Session } from "@ovok/core";
 
 import Home from "./components/Home";
 import PatientVisit from "./components/PatientVisit";

@@ -21,7 +21,7 @@
     "@fontsource-variable/open-sans": "^5.2.6",
     "@medplum/core": "^5.0.13",
     "@medplum/hl7": "^5.0.13",
-    "@ovok/core": "^0.4.58",
+    "@ovok/core": "0.5.4-dev.704",
     "@supabase/supabase-js": "^2.118.0",
     "lucide-react": "^1.72.0",
     "react": "^19.3.1",

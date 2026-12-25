@@ -1,4 +1,4 @@
-import { Ovok } from "@ovok/core/next";
+import { Ovok } from "@ovok/core";
 
 import { config } from "./config";
 

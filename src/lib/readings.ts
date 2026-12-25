@@ -1,4 +1,4 @@
-import { type BloodPressureMeasurement, MeasurementTypeKey } from "@ovok/core/next";
+import { type BloodPressureMeasurement, MeasurementTypeKey } from "@ovok/core";
 
 import { type BloodPressureEntry, type BloodPressureReading, bloodPressureReadings, HEART_RATE, LOINC, PANEL } from "./blood-pressure";
 import { ovok } from "./ovok";

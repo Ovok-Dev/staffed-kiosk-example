@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { LoginResult, MfaChallenge } from "@ovok/core/next";
+import type { LoginResult, MfaChallenge } from "@ovok/core";
 
 import { config } from "../lib/config";
 import { messageFor } from "../lib/messages";

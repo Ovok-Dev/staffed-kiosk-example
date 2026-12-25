@@ -1,4 +1,4 @@
-import { OvokAuthenticationError, OvokConnectionError, OvokError, OvokPermissionError } from "@ovok/core/next";
+import { OvokAuthenticationError, OvokConnectionError, OvokError, OvokPermissionError } from "@ovok/core";
 
 import { SignedOutError } from "./ovok";
 import { RegisterError } from "./patients";
