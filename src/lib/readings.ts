@@ -43,6 +43,11 @@ export async function recentBloodPressure(ovokPatientId: string): Promise<BloodP
   return bloodPressureReadings(page.data).slice(0, RECENT_READINGS);
 }
 
+/** The signed-in caregiver's readings that are still on the tablet. */
+export async function waitingBloodPressure(): Promise<BloodPressureReading[]> {
+  return bloodPressureReadings(await ovok.outbox.pendingObservations());
+}
+
 /** Blood-pressure readings saved in the project since local midnight, as far as the nurse may see. */
 export async function bloodPressureCountToday(): Promise<number | null> {
   const midnight = new Date();

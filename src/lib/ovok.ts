@@ -1,17 +1,25 @@
-import { Ovok } from "@ovok/core";
+import { IndexedDbOutboxStore, Ovok, type OvokConfig } from "@ovok/core";
 
 import { config } from "./config";
 
 /** Renew a token this close to its expiry before handing it to the register. */
 const TOKEN_MARGIN_MS = 60_000;
 
-/** The nurse's session lasts until the tab closes, so a reload mid-shift keeps them signed in. */
+/** The tablet's credential and its unsent readings outlive the tab; the caregiver's session does not. */
+const caregiverTabletOptions = {
+  authVersion: "v2",
+  machineCredentialStorage: window.localStorage,
+  outboxStore: new IndexedDbOutboxStore({ name: "caregiver-tablet" }),
+} satisfies Partial<OvokConfig>;
+
+/** The session lasts until the tab closes, so a reload mid-shift keeps the nurse or caregiver signed in. */
 export const ovok = new Ovok({
   baseUrl: config.ovokBaseUrl,
   tenantCode: config.tenantCode,
   fhirPath: "/fhir/R4/",
   storage: window.sessionStorage,
   timeoutMs: 15_000,
+  ...(config.mode === "caregiver-tablet" ? caregiverTabletOptions : {}),
 });
 
 export class SignedOutError extends Error {
