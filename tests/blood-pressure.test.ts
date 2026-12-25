@@ -49,6 +49,11 @@ describe("bloodPressureReadings", () => {
     expect(reading?.pulse).toBeNull();
   });
 
+  it("names a reading that Ovok has not stored yet by its reading identifier", () => {
+    const { id: _, ...unsent } = panel("none", "r5", "2026-11-12T09:00:00Z", 118, 76);
+    expect(bloodPressureReadings([unsent])[0]?.id).toBe("Patient/p1/r5");
+  });
+
   it("skips a panel that is missing a pressure", () => {
     const broken = { ...panel("broken", "r4", "2026-11-12T09:00:00Z", 118, 76), component: [] };
     expect(bloodPressureReadings([broken])).toEqual([]);

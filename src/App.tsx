@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Session } from "@ovok/core/next";
+import type { Session } from "@ovok/core";
 
 import Home from "./components/Home";
 import PatientVisit from "./components/PatientVisit";
@@ -9,10 +9,8 @@ import StationBar from "./components/StationBar";
 import { ovok } from "./lib/ovok";
 import type { Patient } from "./lib/patients";
 import { recordVisit, type ShiftVisit } from "./lib/shift";
-import { useIdleReset } from "./lib/useIdleReset";
+import { IDLE_RESET_MS, useIdleReset } from "./lib/useIdleReset";
 
-/** The next person at the station must never see the last patient. */
-const IDLE_RESET_MS = 90_000;
 const IDLE_NOTICE = "The last patient was cleared after 90 seconds without input.";
 
 type Screen =
@@ -49,7 +47,7 @@ export default function App() {
 
   return (
     <div className="station">
-      <StationBar nurse={session.profile.display ?? "Signed in"} onEndShift={() => void ovok.auth.logout()} />
+      <StationBar nurse={session.profile.display ?? "Signed in"} endLabel="End shift" onEnd={() => void ovok.auth.logout()} />
       <main className="stage">
         {screen.name === "home" && (
           <Home

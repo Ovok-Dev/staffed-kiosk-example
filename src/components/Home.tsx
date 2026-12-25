@@ -4,6 +4,7 @@ import { Eye, EyeOff, UserRoundPlus, UsersRound } from "lucide-react";
 import type { Patient } from "../lib/patients";
 import { bloodPressureCountToday } from "../lib/readings";
 import type { ShiftVisit } from "../lib/shift";
+import { useNow } from "../lib/useNow";
 import ScanCard from "./ScanCard";
 import ShiftTile from "./ShiftTile";
 
@@ -23,13 +24,8 @@ const today = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeri
 
 /** The station board: this shift's tiles on the left, the scan rail on the right. */
 export default function Home({ shift, namesHidden, notice, onToggleNames, onFound, onRegister }: Props) {
-  const [now, setNow] = useState(() => Date.now());
+  const now = useNow(CLOCK_TICK_MS);
   const [readingsToday, setReadingsToday] = useState<number | null>(null);
-
-  useEffect(() => {
-    const tick = window.setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
-    return () => window.clearInterval(tick);
-  }, []);
 
   useEffect(() => {
     bloodPressureCountToday()

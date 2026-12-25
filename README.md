@@ -13,6 +13,8 @@ A shared measurement station for a ward or clinic. A nurse signs in once per shi
 
 The patient register lives in your own self-hosted [Supabase](https://supabase.com). Ovok holds a Patient that carries only a pseudonym, plus the readings, so names and dates of birth never reach Ovok.
 
+It can also run as a [caregiver tablet](#run-it-as-a-caregiver-tablet): a tablet that stays with one patient, where caregivers take turns and sign in with a six-digit PIN.
+
 The step-by-step guide is [Run a staffed measurement kiosk](https://docs.ovok.com/guides/staffed-kiosk) on docs.ovok.com.
 
 ## What each part holds
@@ -48,9 +50,10 @@ cp .env.example .env.local
 | File | Variable | Value |
 | --- | --- | --- |
 | `supabase/functions/.env` | `OVOK_BASE_URL` | `https://api.sandbox.ovok.com` |
-| | `OVOK_PROJECT_ID` | Your sandbox project's id (`project.id` from `GET /v1/auth/me`) |
+| | `OVOK_PROJECT_ID` | Your sandbox project's id (`project.id` from `GET /v2/auth/me`) |
 | | `PATIENT_IDENTIFIER_SYSTEM` | A URL you control that names your register |
-| `.env.local` | `VITE_OVOK_TENANT_CODE` | Your sandbox project's tenant code |
+| `.env.local` | `VITE_KIOSK_MODE` | `station`, the default |
+| | `VITE_OVOK_TENANT_CODE` | Your sandbox project's tenant code |
 | | `VITE_SUPABASE_URL` | `http://127.0.0.1:54321` |
 | | `VITE_STATION_NAME` | The name shown in the kiosk header |
 
@@ -71,12 +74,71 @@ Open http://localhost:5173 and sign in with a practitioner account of the projec
 
 Details: [Configure the Ovok project](https://docs.ovok.com/guides/staffed-kiosk/configure-the-ovok-project).
 
+## Run it as a caregiver tablet
+
+Choose this mode when the tablet stays with one patient and the caregivers change. It needs no Supabase: the tablet reads the patient from Ovok, so a name shows only when the Patient in Ovok has one.
+
+| | Station (default) | Caregiver tablet |
+| --- | --- | --- |
+| `VITE_KIOSK_MODE` | `station` | `caregiver-tablet` |
+| Sign-in | Email and password, once per shift | A six-digit PIN, at each hand-over |
+| Patient | Whoever's card is scanned | The one the tablet is registered for |
+| Access ends | At **End shift** | When the assignment ends, or at **Hand over** |
+
+### 1. Prepare the back office
+
+A project admin does this once, from your own back office. `ovok` is an `@ovok/core` client with the admin signed in; never put these calls in the tablet's app.
+
+1. Keep [practitioner sign-in](https://docs.ovok.com/settings-and-features/settings/practitioner-login-enabled) and the [transaction bundles](https://docs.ovok.com/settings-and-features/features/transaction-bundles) feature on.
+2. Give the caregivers an [access policy limited to `%patient`](https://docs.ovok.com/machines/caregiver-tablets#limit-the-access-policy-to-assigned-patients-server-side): Patient read, Observation read, search and create, and their own Practitioner read.
+3. Register the tablet, create a PIN for each caregiver, and assign them to the patient:
+
+   ```ts
+   const tablet = await ovok.machines.create({ name: "Tablet room 12", kind: "caregiver", patientId });
+   // Show tablet.setupCode.code to whoever sets the tablet up. It works once, for one hour.
+
+   const { pin } = await ovok.practitioners.createPin(practitionerId);
+   // Hand it to the caregiver in person. It is shown only here.
+
+   await ovok.assignments.create({
+     practitionerId,
+     patientId,
+     endsAt: "2027-01-10T14:00:00+01:00",
+     maxExtensionMinutes: 60,
+   });
+   ```
+
+The same calls over HTTP are in [Set up a caregiver tablet](https://docs.ovok.com/machines/caregiver-tablets).
+
+### 2. Start the tablet
+
+```sh
+npm ci
+cp .env.example .env.local
+```
+
+Set `VITE_KIOSK_MODE=caregiver-tablet` and `VITE_OVOK_TENANT_CODE` in `.env.local`, and leave `VITE_SUPABASE_URL` as it is. Then run `npm run dev` and open http://localhost:5173.
+
+1. Enter the set-up code. The tablet stays set up after a reload or a restart.
+2. Sign in with a caregiver's PIN and record a reading.
+3. Tap **Hand over** and sign in as the next caregiver.
+
+### What to know
+
+- **Set-up:** the SDK keeps the tablet's credential in `localStorage`, so load only scripts you trust. See [where the credential is kept](https://docs.ovok.com/machines/security#where-the-credential-is-kept).
+- **Wrong PINs:** the fifth refusal locks the tablet for 15 minutes, and later ones for longer. A new set-up code unlocks it sooner. The app never sends a PIN again by itself.
+- **Offline:** readings wait in IndexedDB. They survive a reload and a hand-over, and go out [under the caregiver who took them](https://docs.ovok.com/machines/offline-readings). Do not clear the browser's data while readings wait.
+- **Offline limits:** nobody can sign in without a connection, and 90 seconds without input signs the caregiver out, also while offline. The page itself is not stored for offline use: a reload needs the host that serves it.
+- **The end of an assignment:** Ovok ends the session, not the app. A caregiver can extend it with their PIN, up to the end the back office allows.
+
+`src/lib/tablet-state.ts` lists every state of the tablet and what moves it to the next one.
+
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Start the kiosk on port 5173. |
-| `npm test` | Run the function and parser tests. |
+| `npm test` | Run the function, parser and tablet tests. |
 | `npm run typecheck` | Run the strict TypeScript check. |
 | `npm run build` | Type-check and build the kiosk. |
 | `npm run check` | Run the tests and the build. |

@@ -33,10 +33,11 @@ export function bloodPressureReadings(observations: readonly Observation[]): Blo
       const systolic = componentValue(panel, SYSTOLIC);
       const diastolic = componentValue(panel, DIASTOLIC);
       const takenAt = panel.effectiveDateTime;
-      if (!panel.id || !takenAt || systolic === null || diastolic === null) return [];
-
       const key = readingKey(panel);
-      return [{ id: panel.id, takenAt, systolic, diastolic, pulse: key ? (pulses.get(key) ?? null) : null }];
+      const id = panel.id ?? key;
+      if (!id || !takenAt || systolic === null || diastolic === null) return [];
+
+      return [{ id, takenAt, systolic, diastolic, pulse: key ? (pulses.get(key) ?? null) : null }];
     })
     .sort((left, right) => right.takenAt.localeCompare(left.takenAt));
 }
