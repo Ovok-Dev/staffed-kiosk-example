@@ -184,6 +184,12 @@ describe("ovok gateway", () => {
     expect(await ovokGateway("https://api.example.org", SYSTEM, fetchImpl).caller("token")).toEqual(NURSE);
   });
 
+  it("asks the v2 account route who the caller is", async () => {
+    const fetchImpl = respond(200, {});
+    await ovokGateway("https://api.example.org", SYSTEM, fetchImpl).caller("token");
+    expect(String((fetchImpl.mock.calls[0] as unknown[])[0])).toBe("https://api.example.org/v2/auth/me");
+  });
+
   it("reports an unreachable Ovok as unavailable", async () => {
     const fetchImpl = vi.fn(async () => {
       throw new TypeError("fetch failed");

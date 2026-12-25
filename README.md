@@ -26,7 +26,7 @@ The step-by-step guide is [Run a staffed measurement kiosk](https://docs.ovok.co
 | Staff | Nothing | Practitioner accounts; each reading names the nurse who saved it |
 
 - `supabase/migrations/`: the `patients` table, with row level security on and no grants to `anon` or `authenticated`.
-- `supabase/functions/patients/`: the only way into the register. It checks the nurse's Ovok token with `GET /v1/auth/me`, serves the register, and creates each patient's Ovok Patient with a conditional create.
+- `supabase/functions/patients/`: the only way into the register. It checks the nurse's Ovok token with `GET /v2/auth/me`, serves the register, and creates each patient's Ovok Patient with a conditional create.
 - `src/`: the kiosk. It signs nurses in with `@ovok/core`, looks patients up through the function, and saves readings with `ovok.measurements.save({ patientId })`.
 
 ## Run locally
@@ -64,7 +64,7 @@ npm run supabase -- stop && npm run supabase -- start
 npm run dev
 ```
 
-Open http://localhost:5173 and sign in with a practitioner account of the project.
+Open http://localhost:5173 and sign in with a practitioner account of the project. When the same email and password also open other projects of the tenant, the kiosk picks the one in `VITE_OVOK_TENANT_CODE`.
 
 ## Prepare the Ovok project
 

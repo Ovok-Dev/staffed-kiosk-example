@@ -10,7 +10,7 @@ type AuthMe = {
 const REFUSED_TOKEN_STATUSES = new Set([401, 403]);
 const OVOK_TIMEOUT_MS = 10_000;
 
-/** Ovok over HTTP: `GET /v1/auth/me` and a conditional create of a Patient that holds only the pseudonym. */
+/** Ovok over HTTP: `GET /v2/auth/me` and a conditional create of a Patient that holds only the pseudonym. */
 export function ovokGateway(baseUrl: string, identifierSystem: string, fetchImpl: Fetch = fetch): OvokGateway {
   const url = (path: string) => new URL(path, baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`);
 
@@ -25,7 +25,7 @@ export function ovokGateway(baseUrl: string, identifierSystem: string, fetchImpl
 
   return {
     async caller(token: string): Promise<OvokCaller | null> {
-      const response = await send("v1/auth/me", {
+      const response = await send("v2/auth/me", {
         headers: { authorization: `Bearer ${token}`, accept: "application/json" },
       });
       if (REFUSED_TOKEN_STATUSES.has(response.status)) return null;

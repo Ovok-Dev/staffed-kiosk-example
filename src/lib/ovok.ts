@@ -7,7 +7,6 @@ const TOKEN_MARGIN_MS = 60_000;
 
 /** The tablet's credential and its unsent readings outlive the tab; the caregiver's session does not. */
 const caregiverTabletOptions = {
-  authVersion: "v2",
   machineCredentialStorage: window.localStorage,
   outboxStore: new IndexedDbOutboxStore({ name: "caregiver-tablet" }),
 } satisfies Partial<OvokConfig>;
@@ -17,6 +16,7 @@ export const ovok = new Ovok({
   baseUrl: config.ovokBaseUrl,
   tenantCode: config.tenantCode,
   fhirPath: "/fhir/R4/",
+  authVersion: "v2",
   storage: window.sessionStorage,
   timeoutMs: 15_000,
   ...(config.mode === "caregiver-tablet" ? caregiverTabletOptions : {}),
