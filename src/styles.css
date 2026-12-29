@@ -1135,7 +1135,7 @@ h2 {
   }
 }
 
-/* Caregiver tablet: set-up, PIN and lock share one narrow panel */
+/* Caregiver tablet: set-up, sign-in and lock share one narrow panel */
 
 .panel.narrow {
   display: grid;
@@ -1144,7 +1144,7 @@ h2 {
 }
 
 .panel.narrow .button,
-.pin-form .button {
+.extension .button {
   min-height: 3.5rem;
 }
 
@@ -1159,6 +1159,23 @@ h2 {
   letter-spacing: 0.4em;
   text-align: center;
   -webkit-text-security: disc;
+}
+
+.badge-camera {
+  display: grid;
+  gap: 1rem;
+  text-align: center;
+}
+
+/* Mirrored, so the badge moves the way the hand does. */
+.badge-camera video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: var(--muted);
+  border-radius: var(--radius-control);
+  transform: scaleX(-1);
 }
 
 .keypad {

@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Delete } from "lucide-react";
 
 const PIN_LENGTH = 6;
@@ -11,11 +11,10 @@ type Props = {
   error: string | null;
   onSubmit: (pin: string) => void;
   onCancel?: () => void;
-  children?: ReactNode;
 };
 
 /** Six digits, typed on a keyboard or tapped on the keypad. The PIN is cleared as soon as it is sent. */
-export default function PinForm({ submitLabel, isBusy, error, onSubmit, onCancel, children }: Props) {
+export default function PinForm({ submitLabel, isBusy, error, onSubmit, onCancel }: Props) {
   const [pin, setPin] = useState("");
   const [isIncomplete, setIsIncomplete] = useState(false);
   const inputId = useId();
@@ -42,7 +41,6 @@ export default function PinForm({ submitLabel, isBusy, error, onSubmit, onCancel
 
   return (
     <form className="form pin-form" onSubmit={submit} autoComplete="off">
-      {children}
       <div className="field">
         <label htmlFor={inputId}>PIN</label>
         {/* Not a password field: a browser would offer to save the PIN. */}

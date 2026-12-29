@@ -1,12 +1,13 @@
 import { OvokConnectionError, OvokError, OvokPermissionError } from "@ovok/core";
 
-import type { PinRefusal, SetUpNotice, TabletEvent } from "./tablet-state";
+import type { SetUpNotice, SignInRefusal, TabletEvent } from "./tablet-state";
 
 /** Ovok's first lock lasts this long; used only when the answer carries no `Retry-After`. */
 const DEFAULT_LOCK_MS = 15 * 60_000;
 
-const PIN_REFUSALS: Record<string, PinRefusal> = {
+const SIGN_IN_REFUSALS: Record<string, SignInRefusal> = {
   CAREGIVER_PIN_INVALID: "wrong-pin",
+  CAREGIVER_BADGE_INVALID: "badge-refused",
   CAREGIVER_NOT_ASSIGNED: "not-assigned",
   CAREGIVER_ACCESS_TOO_WIDE: "account-unsuitable",
   CAREGIVER_ACCESS_WITHOUT_PATIENTS: "account-unsuitable",
@@ -22,18 +23,18 @@ export function lockedUntil(error: unknown, now: number): number | null {
   return now + (error.retryAfterMs ?? DEFAULT_LOCK_MS);
 }
 
-export function pinRefusal(error: unknown): PinRefusal {
+export function signInRefusal(error: unknown): SignInRefusal {
   if (error instanceof OvokConnectionError) return "offline";
   if (!(error instanceof OvokError)) return "try-later";
   if (error.code === null && error instanceof OvokPermissionError) return "account-unsuitable";
-  return PIN_REFUSALS[error.code ?? ""] ?? "try-later";
+  return SIGN_IN_REFUSALS[error.code ?? ""] ?? "try-later";
 }
 
-/** What a failed PIN sign-in means for the tablet. */
-export function pinFailure(error: unknown, now: number): TabletEvent {
+/** What a failed sign-in means for the tablet. */
+export function signInFailure(error: unknown, now: number): TabletEvent {
   if (error instanceof OvokError && REMOVED_MACHINE_CODES.has(error.code ?? "")) return { type: "machine-removed" };
   const until = lockedUntil(error, now);
-  return until === null ? { type: "pin-refused", notice: pinRefusal(error) } : { type: "pin-locked", until };
+  return until === null ? { type: "sign-in-refused", notice: signInRefusal(error) } : { type: "pin-locked", until };
 }
 
 export function setUpRefusal(error: unknown): SetUpNotice {

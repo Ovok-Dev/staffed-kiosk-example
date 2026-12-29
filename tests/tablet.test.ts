@@ -15,6 +15,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTablet, type Tablet, type TabletClient } from "../src/lib/tablet";
 
 const PIN = "048213";
+const BADGE = "q7Jx-2mVb_Rk9TzLw4NcYs8HdFg3PaEuXi6oCtBv1Mr";
 const SETUP_CODE = "ABCD-EFGH-JKLM";
 const NOW = Date.parse("2026-12-25T10:00:00Z");
 
@@ -39,6 +40,10 @@ function fakeOvok() {
         enroll: vi.fn(async (_: { setupCode: string }) => ({ machine })),
         forget: vi.fn(async () => {}),
         loginWithPin: vi.fn(async (_: { pin: string }) => {
+          tell(session);
+          return session;
+        }),
+        loginWithBadge: vi.fn(async (_: { badge: string }) => {
           tell(session);
           return session;
         }),
@@ -71,7 +76,7 @@ describe("PIN sign-in", () => {
   beforeEach(() => tablet.start());
 
   it("opens the shift", async () => {
-    await tablet.signIn(PIN);
+    await tablet.signInWithPin(PIN);
     expect(tablet.state()).toEqual({ name: "shift", session });
   });
 
@@ -87,14 +92,14 @@ describe("PIN sign-in", () => {
     ["anything else", new Error("unexpected"), "try-later"],
   ])("explains %s", async (_, failure, notice) => {
     ovok.client.auth.machine.loginWithPin.mockRejectedValue(failure);
-    await tablet.signIn(PIN);
-    expect(tablet.state()).toEqual({ name: "pin", notice });
+    await tablet.signInWithPin(PIN);
+    expect(tablet.state()).toEqual({ name: "signed-out", notice });
   });
 
   it("never sends a refused PIN again", async () => {
     const wrongPin = new OvokAuthenticationError(details(401, "CAREGIVER_PIN_INVALID"));
     ovok.client.auth.machine.loginWithPin.mockRejectedValue(wrongPin);
-    await tablet.signIn(PIN);
+    await tablet.signInWithPin(PIN);
     await vi.runAllTimersAsync();
     expect(ovok.client.auth.machine.loginWithPin).toHaveBeenCalledTimes(1);
   });
@@ -102,14 +107,40 @@ describe("PIN sign-in", () => {
   it("locks until the time Ovok names", async () => {
     const locked = new OvokRateLimitError(details(429, "MACHINE_PIN_LOCKED", 900_000));
     ovok.client.auth.machine.loginWithPin.mockRejectedValue(locked);
-    await tablet.signIn(PIN);
-    expect(tablet.state()).toEqual({ name: "locked", until: NOW + 900_000 });
+    await tablet.signInWithPin(PIN);
+    expect(tablet.state()).toEqual({ name: "locked", until: NOW + 900_000, notice: null });
   });
 
   it.each(["MACHINE_CREDENTIAL_INVALID", "machine_not_set_up"])("asks for a new set-up after %s", async (code) => {
     ovok.client.auth.machine.loginWithPin.mockRejectedValue(new OvokAuthenticationError(details(401, code)));
-    await tablet.signIn(PIN);
+    await tablet.signInWithPin(PIN);
     expect(tablet.state()).toEqual({ name: "needs-set-up", notice: "removed", isReplacing: false });
+  });
+});
+
+describe("badge sign-in", () => {
+  beforeEach(() => tablet.start());
+
+  it("opens the shift", async () => {
+    await tablet.signInWithBadge(BADGE);
+    expect(tablet.state()).toEqual({ name: "shift", session });
+  });
+
+  it.each([
+    ["an unknown or withdrawn badge", new OvokAuthenticationError(details(401, "CAREGIVER_BADGE_INVALID")), "badge-refused"],
+    ["no assignment", new OvokPermissionError(details(403, "CAREGIVER_NOT_ASSIGNED")), "not-assigned"],
+  ])("explains %s", async (_, failure, notice) => {
+    ovok.client.auth.machine.loginWithBadge.mockRejectedValue(failure);
+    await tablet.signInWithBadge(BADGE);
+    expect(tablet.state()).toEqual({ name: "signed-out", notice });
+  });
+
+  it("works while PINs are locked", async () => {
+    const locked = new OvokRateLimitError(details(429, "MACHINE_PIN_LOCKED", 900_000));
+    ovok.client.auth.machine.loginWithPin.mockRejectedValue(locked);
+    await tablet.signInWithPin(PIN);
+    await tablet.signInWithBadge(BADGE);
+    expect(tablet.state()).toEqual({ name: "shift", session });
   });
 });
 
@@ -119,9 +150,9 @@ describe("set-up", () => {
     return tablet.start();
   });
 
-  it("leads to the PIN screen", async () => {
+  it("leads to the sign-in screen", async () => {
     await tablet.setUp(SETUP_CODE);
-    expect(tablet.state()).toEqual({ name: "pin", notice: null });
+    expect(tablet.state()).toEqual({ name: "signed-out", notice: null });
   });
 
   it("explains a used or expired code", async () => {
@@ -141,12 +172,12 @@ describe("set-up", () => {
 describe("the end of a session", () => {
   beforeEach(async () => {
     await tablet.start();
-    await tablet.signIn(PIN);
+    await tablet.signInWithPin(PIN);
   });
 
   it("names the reason of a sign-out", async () => {
     await tablet.signOut("idle");
-    expect(tablet.state()).toEqual({ name: "pin", notice: "idle" });
+    expect(tablet.state()).toEqual({ name: "signed-out", notice: "idle" });
   });
 
   it("signs out while Ovok cannot be reached", async () => {
@@ -155,19 +186,21 @@ describe("the end of a session", () => {
       throw new OvokConnectionError(details(null, null));
     });
     await tablet.signOut("handed-over");
-    expect(tablet.state()).toEqual({ name: "pin", notice: "handed-over" });
+    expect(tablet.state()).toEqual({ name: "signed-out", notice: "handed-over" });
   });
 
   it("says when the session ended by itself", () => {
     ovok.endSession();
-    expect(tablet.state()).toEqual({ name: "pin", notice: "session-ended" });
+    expect(tablet.state()).toEqual({ name: "signed-out", notice: "session-ended" });
   });
 });
 
-it("logs neither the PIN nor the set-up code", async () => {
+it("logs no PIN, badge or set-up code", async () => {
   ovok.client.auth.machine.identity.mockResolvedValue(null);
   await tablet.start();
   await tablet.setUp(SETUP_CODE);
-  await tablet.signIn(PIN);
-  expect(lines.join()).not.toMatch(new RegExp(`${PIN}|${SETUP_CODE}`));
+  await tablet.signInWithPin(PIN);
+  await tablet.signOut("handed-over");
+  await tablet.signInWithBadge(BADGE);
+  expect(lines.join()).not.toMatch(new RegExp(`${PIN}|${BADGE}|${SETUP_CODE}`));
 });

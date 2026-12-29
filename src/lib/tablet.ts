@@ -1,6 +1,6 @@
 import type { CaregiverSession, MachineIdentity, RequestOptions, Session, SessionChangeListener } from "@ovok/core";
 
-import { pinFailure, setUpRefusal } from "./tablet-refusals";
+import { signInFailure, setUpRefusal } from "./tablet-refusals";
 import { nextTabletState, type SignOutReason, type TabletEvent, type TabletState } from "./tablet-state";
 
 /** Signing out ends the session on the tablet even when Ovok cannot be told, so it does not wait long. */
@@ -14,6 +14,7 @@ export type TabletClient = {
       enroll(enrollment: { setupCode: string }): Promise<{ machine: MachineIdentity }>;
       forget(): Promise<void>;
       loginWithPin(login: { pin: string }): Promise<CaregiverSession>;
+      loginWithBadge(login: { badge: string }): Promise<CaregiverSession>;
     };
     logout(options?: RequestOptions): Promise<unknown>;
   };
@@ -30,7 +31,8 @@ export type Tablet = {
   setUp(setupCode: string): Promise<void>;
   askForNewCode(): void;
   cancelSetUp(): void;
-  signIn(pin: string): Promise<void>;
+  signInWithPin(pin: string): Promise<void>;
+  signInWithBadge(badge: string): Promise<void>;
   endLock(): void;
   signOut(reason: SignOutReason): Promise<void>;
 };
@@ -39,7 +41,7 @@ function isCaregiverSession(session: Session | null): session is CaregiverSessio
   return session?.machine !== undefined && session.assignments !== undefined && session.patientId !== undefined;
 }
 
-/** Turns what happens on the tablet into state changes. It never keeps or logs a PIN or a set-up code. */
+/** Turns what happens on the tablet into state changes. It never keeps or logs a PIN, a badge or a set-up code. */
 export function createTablet(ovok: TabletClient, log: (line: string) => void = console.info): Tablet {
   let state: TabletState = { name: "starting" };
   const listeners = new Set<() => void>();
@@ -91,12 +93,21 @@ export function createTablet(ovok: TabletClient, log: (line: string) => void = c
     askForNewCode: () => void dispatch({ type: "set-up-requested" }),
     cancelSetUp: () => void dispatch({ type: "set-up-cancelled" }),
 
-    async signIn(pin) {
+    async signInWithPin(pin) {
       if (!dispatch({ type: "pin-submitted" })) return;
       try {
         await ovok.auth.machine.loginWithPin({ pin });
       } catch (failure) {
-        dispatch(pinFailure(failure, Date.now()));
+        dispatch(signInFailure(failure, Date.now()));
+      }
+    },
+
+    async signInWithBadge(badge) {
+      if (!dispatch({ type: "badge-submitted" })) return;
+      try {
+        await ovok.auth.machine.loginWithBadge({ badge });
+      } catch (failure) {
+        dispatch(signInFailure(failure, Date.now()));
       }
     },
 
