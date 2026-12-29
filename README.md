@@ -13,7 +13,7 @@ A shared measurement station for a ward or clinic. A nurse signs in once per shi
 
 The patient register lives in your own self-hosted [Supabase](https://supabase.com). Ovok holds a Patient that carries only a pseudonym, plus the readings, so names and dates of birth never reach Ovok.
 
-It can also run as a [caregiver tablet](#run-it-as-a-caregiver-tablet): a tablet that stays with one patient, where caregivers take turns and sign in with a six-digit PIN.
+It can also run as a [caregiver tablet](#run-it-as-a-caregiver-tablet): a tablet that stays with one patient, where caregivers take turns and sign in with a QR badge or a six-digit PIN.
 
 The step-by-step guide is [Run a staffed measurement kiosk](https://docs.ovok.com/guides/staffed-kiosk) on docs.ovok.com.
 
@@ -81,7 +81,7 @@ Choose this mode when the tablet stays with one patient and the caregivers chang
 | | Station (default) | Caregiver tablet |
 | --- | --- | --- |
 | `VITE_KIOSK_MODE` | `station` | `caregiver-tablet` |
-| Sign-in | Email and password, once per shift | A six-digit PIN, at each hand-over |
+| Sign-in | Email and password, once per shift | A QR badge or a six-digit PIN, at each hand-over |
 | Patient | Whoever's card is scanned | The one the tablet is registered for |
 | Access ends | At **End shift** | When the assignment ends, or at **Hand over** |
 
@@ -91,7 +91,7 @@ A project admin does this once, from your own back office. `ovok` is an `@ovok/c
 
 1. Keep [practitioner sign-in](https://docs.ovok.com/settings-and-features/settings/practitioner-login-enabled) and the [transaction bundles](https://docs.ovok.com/settings-and-features/features/transaction-bundles) feature on.
 2. Give the caregivers an [access policy limited to `%patient`](https://docs.ovok.com/machines/caregiver-tablets#limit-the-access-policy-to-assigned-patients-server-side): Patient read, Observation read, search and create, and their own Practitioner read.
-3. Register the tablet, create a PIN for each caregiver, and assign them to the patient:
+3. Register the tablet, create a badge, a PIN or both for each caregiver, and assign them to the patient:
 
    ```ts
    const tablet = await ovok.machines.create({ name: "Tablet room 12", kind: "caregiver", patientId });
@@ -100,6 +100,9 @@ A project admin does this once, from your own back office. `ovok` is an `@ovok/c
    const { pin } = await ovok.practitioners.createPin(practitionerId);
    // Hand it to the caregiver in person. It is shown only here.
 
+   const { badge } = await ovok.practitioners.createBadge(practitionerId);
+   // Print it as a QR code, as below. It is shown only here too.
+
    await ovok.assignments.create({
      practitionerId,
      patientId,
@@ -107,6 +110,34 @@ A project admin does this once, from your own back office. `ovok` is an `@ovok/c
      maxExtensionMinutes: 60,
    });
    ```
+
+#### Print and withdraw badges
+
+A badge is a text of 43 characters, and its QR code holds exactly that text. Whoever has it can sign in as the caregiver while they have an assignment, so never put it in a URL, a log or a file. This prints one with the [`qr`](https://www.npmjs.com/package/qr) package the tablet scans with; `badgeSheet` is an empty element of your page:
+
+```ts
+import encodeQR from "qr";
+
+async function printNewBadge(practitionerId: string, badgeSheet: HTMLElement) {
+  const { badge } = await ovok.practitioners.createBadge(practitionerId);
+  badgeSheet.innerHTML = encodeQR(badge, "svg");
+  window.addEventListener("afterprint", () => badgeSheet.replaceChildren(), { once: true });
+  window.print();
+}
+```
+
+Print the code at least 4 cm wide, on white. A new badge or PIN replaces the earlier one at once. To see what a caregiver has, and to withdraw a lost badge or a PIN someone else knows:
+
+```ts
+const { pin, badge } = await ovok.practitioners.signInMethods(practitionerId);
+// Each is { createdAt }, or null when the caregiver has none.
+
+if (badge) await ovok.practitioners.withdrawBadge(practitionerId);
+if (pin) await ovok.practitioners.withdrawPin(practitionerId);
+```
+
+- Withdrawing one leaves the other working. It does not close an open session: [end the assignment](https://docs.ovok.com/machines/manage#change-or-end-an-assignment) for that.
+- `CAREGIVER_BADGE_NOT_FOUND` or `CAREGIVER_PIN_NOT_FOUND` means there is nothing left to withdraw, also when an earlier call did it and its answer was lost.
 
 The same calls over HTTP are in [Set up a caregiver tablet](https://docs.ovok.com/machines/caregiver-tablets).
 
@@ -120,16 +151,18 @@ cp .env.example .env.local
 Set `VITE_KIOSK_MODE=caregiver-tablet` and `VITE_OVOK_TENANT_CODE` in `.env.local`, and leave `VITE_SUPABASE_URL` as it is. Then run `npm run dev` and open http://localhost:5173.
 
 1. Enter the set-up code. The tablet stays set up after a reload or a restart.
-2. Sign in with a caregiver's PIN and record a reading.
+2. Tap **Scan badge** and hold the QR code up to the camera, or enter the PIN. Then record a reading.
 3. Tap **Hand over** and sign in as the next caregiver.
 
 ### What to know
 
 - **Set-up:** the SDK keeps the tablet's credential in `localStorage`, so load only scripts you trust. See [where the credential is kept](https://docs.ovok.com/machines/security#where-the-credential-is-kept).
-- **Wrong PINs:** the fifth refusal locks the tablet for 15 minutes, and later ones for longer. A new set-up code unlocks it sooner. The app never sends a PIN again by itself.
+- **Camera:** the browser asks for it at the first scan, and allows it only over HTTPS or on `localhost`. It is on only while the tablet scans, and no picture leaves the tablet. Without a camera, or when it is refused, the PIN still works.
+- **Refused badges:** an unknown or withdrawn badge does not count towards the PIN lock. A QR code that is no badge is never sent to Ovok.
+- **Wrong PINs:** the fifth refusal locks PIN sign-in on the tablet for 15 minutes, and later ones for longer. A badge still works then, and a new set-up code ends the lock sooner. The app never sends a PIN again by itself.
 - **Offline:** readings wait in IndexedDB. They survive a reload and a hand-over, and go out [under the caregiver who took them](https://docs.ovok.com/machines/offline-readings). Do not clear the browser's data while readings wait.
 - **Offline limits:** nobody can sign in without a connection, and 90 seconds without input signs the caregiver out, also while offline. The page itself is not stored for offline use: a reload needs the host that serves it.
-- **The end of an assignment:** Ovok ends the session, not the app. A caregiver can extend it with their PIN, up to the end the back office allows.
+- **The end of an assignment:** Ovok ends the session, not the app. A caregiver can extend it with their badge or PIN, up to the end the back office allows.
 
 `src/lib/tablet-state.ts` lists every state of the tablet and what moves it to the next one.
 

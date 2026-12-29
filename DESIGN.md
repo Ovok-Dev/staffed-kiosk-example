@@ -64,5 +64,5 @@ The kiosk uses the Vitaliva clinician dashboard's visual system (`packages/theme
 - **One authored motion.** Confirming the identity unfolds the reading form; buttons press to 0.97. Nothing else moves.
 - **Light and dark** follow the system setting, with the dashboard's dark tokens.
 - **The caregiver tablet** has two layouts.
-  - Set-up, PIN and lock share one narrow panel (460px) that never names the patient. The PIN field is masked, with a 3-column keypad of 4rem keys under it.
+  - Set-up, sign-in and lock share one narrow panel (460px) that never names the patient. The PIN field is masked, with a 3-column keypad of 4rem keys under it. "Scan badge" is an outline button above it; the camera takes the place of both, square and mirrored in the viewfinder, until it reads a badge or is cancelled.
   - The shift screen is the patient visit without the scan step: name, date of birth, caregiver and end of the assignment, then the reading form. Its table has a Status column, Saved or Waiting to be sent, in place of Reading.

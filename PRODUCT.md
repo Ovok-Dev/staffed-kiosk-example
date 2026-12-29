@@ -31,8 +31,8 @@ An example of the staffed kiosk setup on Ovok. The patient register (names, birt
 
 ### Caregiver tablet
 
-- The second mode: the tablet stays with one patient and is set up once. Caregivers take turns and sign in with a six-digit PIN.
-- An assignment opens the patient to a caregiver until it ends. The caregiver can extend it with the PIN, as far as the back office allows.
+- The second mode: the tablet stays with one patient and is set up once. Caregivers take turns and sign in with a QR badge or a six-digit PIN.
+- An assignment opens the patient to a caregiver until it ends. The caregiver can extend it with the badge or the PIN, as far as the back office allows.
 - Readings taken offline go out later, under the caregiver who took them.
 
 ## Boundaries

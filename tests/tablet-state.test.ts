@@ -10,9 +10,10 @@ const states: Record<TabletState["name"], TabletState> = {
   starting: { name: "starting" },
   "needs-set-up": { name: "needs-set-up", notice: null, isReplacing: false },
   "setting-up": { name: "setting-up", isReplacing: true },
-  pin: { name: "pin", notice: null },
+  "signed-out": { name: "signed-out", notice: null },
   "checking-pin": { name: "checking-pin" },
-  locked: { name: "locked", until: 1 },
+  "checking-badge": { name: "checking-badge", lockedUntil: null },
+  locked: { name: "locked", until: 1, notice: "badge-refused" },
   shift: { name: "shift", session },
   "signing-out": { name: "signing-out", reason: "idle" },
 };
@@ -25,7 +26,8 @@ const events: Record<TabletEvent["type"], TabletEvent> = {
   "set-up-refused": { type: "set-up-refused", notice: "code-refused" },
   "set-up-finished": { type: "set-up-finished" },
   "pin-submitted": { type: "pin-submitted" },
-  "pin-refused": { type: "pin-refused", notice: "wrong-pin" },
+  "badge-submitted": { type: "badge-submitted" },
+  "sign-in-refused": { type: "sign-in-refused", notice: "wrong-pin" },
   "pin-locked": { type: "pin-locked", until: 2 },
   "lock-ended": { type: "lock-ended" },
   "machine-removed": { type: "machine-removed" },
@@ -36,29 +38,39 @@ const events: Record<TabletEvent["type"], TabletEvent> = {
 
 /** Every legal move; any pair that is missing here must be refused. */
 const legal: Record<TabletState["name"], Partial<Record<TabletEvent["type"], TabletState>>> = {
-  starting: { started: { name: "pin", notice: null } },
+  starting: { started: { name: "signed-out", notice: null } },
   "needs-set-up": { "set-up-submitted": { name: "setting-up", isReplacing: false } },
   "setting-up": {
-    "set-up-finished": { name: "pin", notice: null },
+    "set-up-finished": { name: "signed-out", notice: null },
     "set-up-refused": { name: "needs-set-up", notice: "code-refused", isReplacing: true },
   },
-  pin: { "pin-submitted": { name: "checking-pin" } },
+  "signed-out": {
+    "pin-submitted": { name: "checking-pin" },
+    "badge-submitted": { name: "checking-badge", lockedUntil: null },
+  },
   "checking-pin": {
     "signed-in": { name: "shift", session: renewed },
-    "pin-refused": { name: "pin", notice: "wrong-pin" },
-    "pin-locked": { name: "locked", until: 2 },
+    "sign-in-refused": { name: "signed-out", notice: "wrong-pin" },
+    "pin-locked": { name: "locked", until: 2, notice: null },
+    "machine-removed": { name: "needs-set-up", notice: "removed", isReplacing: false },
+  },
+  "checking-badge": {
+    "signed-in": { name: "shift", session: renewed },
+    "sign-in-refused": { name: "signed-out", notice: "wrong-pin" },
+    "pin-locked": { name: "locked", until: 2, notice: null },
     "machine-removed": { name: "needs-set-up", notice: "removed", isReplacing: false },
   },
   locked: {
-    "lock-ended": { name: "pin", notice: null },
+    "badge-submitted": { name: "checking-badge", lockedUntil: 1 },
+    "lock-ended": { name: "signed-out", notice: "badge-refused" },
     "set-up-requested": { name: "needs-set-up", notice: null, isReplacing: true },
   },
   shift: {
     "signed-in": { name: "shift", session: renewed },
     "sign-out-requested": { name: "signing-out", reason: "handed-over" },
-    "session-ended": { name: "pin", notice: "session-ended" },
+    "session-ended": { name: "signed-out", notice: "session-ended" },
   },
-  "signing-out": { "session-ended": { name: "pin", notice: "idle" } },
+  "signing-out": { "session-ended": { name: "signed-out", notice: "idle" } },
 };
 
 const pairs = Object.values(states).flatMap((state) =>
@@ -80,9 +92,15 @@ describe("nextTabletState", () => {
     expect(next).toEqual({ name: "shift", session });
   });
 
-  it("goes back to the PIN screen only while the old credential still works", () => {
+  it("keeps PINs locked after a refused badge", () => {
+    const checking: TabletState = { name: "checking-badge", lockedUntil: 1 };
+    const next = nextTabletState(checking, { type: "sign-in-refused", notice: "badge-refused" });
+    expect(next).toEqual({ name: "locked", until: 1, notice: "badge-refused" });
+  });
+
+  it("goes back to the sign-in screen only while the old credential still works", () => {
     const replacing: TabletState = { name: "needs-set-up", notice: null, isReplacing: true };
-    expect(nextTabletState(replacing, events["set-up-cancelled"])).toEqual({ name: "pin", notice: null });
+    expect(nextTabletState(replacing, events["set-up-cancelled"])).toEqual({ name: "signed-out", notice: null });
   });
 
   it("has no way back once a code of another kind replaced the credential", () => {
